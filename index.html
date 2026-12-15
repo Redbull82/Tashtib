@@ -965,10 +965,38 @@
     }
 
 
+
+    /* Admin Global-Action Smart Guard Overlay */
+    .ag-bg {
+      position: fixed; inset: 0; z-index: 115;
+      background: rgba(4, 7, 14, 0.72);
+      backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px);
+      display: none; align-items: center; justify-content: center;
+      padding: 14px;
+    }
+    .ag-bg.open { display: flex; }
+    .ag-card {
+      width: 100%; max-width: 410px; max-height: 86vh;
+      overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      background: var(--gl-bg-strong);
+      border: 1.5px solid rgba(255, 214, 10, 0.45);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      padding: 15px 14px;
+      display: flex; flex-direction: column; gap: 10px;
+      animation: popDown 0.2s var(--ease) both;
+    }
+    .ag-icon-badge {
+      width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
+      background: var(--gold-soft); color: var(--gold);
+      border: 1px solid rgba(255, 214, 10, 0.35);
+      display: flex; align-items: center; justify-content: center;
+    }
+
     @media print {
       .noprint-bar { display: none !important; }
       body { background: #fff !important; color: #0f172a !important; position: static !important; overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-      .app-shell, .ambient-layer, .sheet-bg, #toast, .switcher-pop { display: none !important; }
+      .app-shell, .ambient-layer, .sheet-bg, .ag-bg, #toast, .switcher-pop { display: none !important; }
       #print-area { display: block !important; padding: 14px; font-family: 'Cairo', sans-serif; direction: rtl; }
     }
   </style>
@@ -985,6 +1013,10 @@
 
   <div id="sheet-bg" class="sheet-bg" role="dialog" aria-modal="true">
     <div id="sheet" class="sheet"></div>
+  </div>
+
+  <div id="admin-guard-bg" class="ag-bg" role="alertdialog" aria-modal="true">
+    <div id="admin-guard-card" class="ag-card"></div>
   </div>
 
   <div id="toast" role="status">
@@ -1066,7 +1098,9 @@
       layers: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
       arrowUp: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`,
       arrowDown: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
-      barcode: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>`
+      barcode: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>`,
+      alert: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+      clock: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`
     };
 
     const STAGE_ICONS = [
@@ -1148,8 +1182,9 @@
 
     const DB_KEY = 'asas_pro_v1_db';
     const SESS_KEY = 'asas_pro_v1_sess';
+    const ADMIN_GUARD_KEY = 'asas_pro_v1_admin_guard';
 
-    const ROLE_RANK = { admin: 4, engineer: 3, supervisor: 2, site_supervisor: 2, worker: 1 };
+    const ROLE_RANK = { admin: 5, engineer: 4, supervisor: 3, site_supervisor: 3, foreman: 2, worker: 1 };
 
     const UI_FLAG_DEFS = [
       { key: 'tabWorkers',        label: 'تبويب العمال واليوميات',       desc: 'إظهار قسم العمال في الشريط السفلي' },
@@ -1169,7 +1204,8 @@
       { key: 'statFilterClient',  label: 'إحصائيات: فلتر المشروع/العميل', desc: 'تخصيص الإحصائيات حسب عميل أو مشروع محدد' },
       { key: 'statFilterPeriod',  label: 'إحصائيات: فلتر المدة الزمنية',  desc: 'تحديد شهر أو سنة أو مدة مخصصة للإحصائيات' },
       { key: 'statFilterTrade',   label: 'إحصائيات: فلتر التخصص/البند',   desc: 'معرفة مصاريف تخصص محدد (سباكة، كهرباء...)' },
-      { key: 'statDeepCards',     label: 'إحصائيات: كروت تفاصيل التفاصيل', desc: 'إظهار تحليلات المناطق والمشاريع والمراحل ومصادر الصرف' }
+      { key: 'statDeepCards',     label: 'إحصائيات: كروت تفاصيل التفاصيل', desc: 'إظهار تحليلات المناطق والمشاريع والمراحل ومصادر الصرف' },
+      { key: 'featAdminGuard',    label: 'تحذير الإضافة من حساب الأدمن',   desc: 'ينبّه الأدمن قبل الإضافة العامة مع هدنة 5 دقائق وإيقاف لباقي اليوم' }
     ];
 
     function getDefaultUIFlags() {
@@ -1214,6 +1250,15 @@
           manageSuppliers: false, createAccounts: true, approveRequests: true,
           manageInventory: true, viewStats: false,
           editStages: false, // الستاندر مطفية
+          exportReports: false, viewFinancials: false, deleteRecords: false
+        };
+      }
+      if (role === 'foreman') {
+        return {
+          manageClients: false, manageExpenses: false, manageWorkers: true,
+          manageSuppliers: false, createAccounts: false, approveRequests: true,
+          manageInventory: false, viewStats: false,
+          editStages: false,
           exportReports: false, viewFinancials: false, deleteRecords: false
         };
       }
@@ -1305,6 +1350,7 @@
         workers: [],
         suppliers: [],
         staffAttendance: [],
+        workerAttendance: [],
         requests: [],
         warehouses: [
           { id: 'wh_main', name: 'مخزن الشركة الرئيسي', ownerId: 'u_admin', zone: 'الكل', items: [] }
@@ -1330,9 +1376,15 @@
             if (!Array.isArray(p.workers)) p.workers = [];
             if (!Array.isArray(p.suppliers)) p.suppliers = [];
             if (!Array.isArray(p.staffAttendance)) p.staffAttendance = [];
+            if (!Array.isArray(p.workerAttendance)) p.workerAttendance = [];
             if (!Array.isArray(p.requests)) p.requests = [];
             if (!Array.isArray(p.warehouses)) p.warehouses = [];
             if (!Array.isArray(p.treasuries)) p.treasuries = [];
+            p.clients.forEach(c => {
+              if (!Array.isArray(c.stages) || !c.stages.length) c.stages = cloneDefaultStageTemplates().map((st, idx) => ({ level: idx + 1, title: st.title, trade: st.trade, qc: st.qc.map(q => ({ text: q, checked: false })), items: st.items.map((t, j) => ({ id: 'st_' + (idx+1) + '_' + j, title: t, note: '', status: 'pending' })) }));
+              if (!Array.isArray(c.expenses)) c.expenses = [];
+              if (!Array.isArray(c.notes)) c.notes = [];
+            });
             p.workers.forEach(w => { if (!w.history) w.history = []; if (!w.ledger) w.ledger = []; });
             p.suppliers.forEach(s => { if (!s.payments) s.payments = []; });
             p.users.forEach(u => {
@@ -1424,6 +1476,7 @@
       invSubTab: 'warehouses', // 'warehouses' | 'treasuries'
       invOwnerFilter: 'all',
       gpsBusy: false,
+      foremanGpsFix: null,
       reportPeriod: 'all',
       reportFrom: '',
       reportTo: '',
@@ -1531,6 +1584,199 @@
       if (e.target.id === 'sheet-bg') handleSheetCloseBtn();
     });
 
+    /* ----- SMART ADMIN GLOBAL-ACTION GUARD (5-MIN SNOOZE -> UNLOCK MUTE TODAY) ----- */
+    let _pendingAdminGuard = null;
+
+    function getAdminGuardState() {
+      const today = todayStr();
+      try {
+        const raw = safeGet(ADMIN_GUARD_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p && p.date === today) {
+            return {
+              date: today,
+              snoozeUntil: Number(p.snoozeUntil || 0),
+              snoozeCount: Number(p.snoozeCount || 0),
+              mutedToday: Boolean(p.mutedToday)
+            };
+          }
+        }
+      } catch (e) {}
+      return { date: today, snoozeUntil: 0, snoozeCount: 0, mutedToday: false };
+    }
+
+    function saveAdminGuardState(st) {
+      try { safeSet(ADMIN_GUARD_KEY, JSON.stringify({ ...st, date: todayStr() })); } catch (e) {}
+    }
+
+    function resetAdminGuardState() {
+      saveAdminGuardState({ date: todayStr(), snoozeUntil: 0, snoozeCount: 0, mutedToday: false });
+      renderMain(false);
+      toast('تم إعادة تفعيل تحذير الإضافة من حساب الأدمن');
+    }
+
+    function getAdminGuardStatusText() {
+      const st = getAdminGuardState();
+      if (!uiOn('featAdminGuard')) return { cls: 'p-gray', text: 'موقوف من الإعدادات', canReset: false };
+      if (st.mutedToday) return { cls: 'p-red', text: 'موقوف لباقي اليوم', canReset: true };
+      const remMs = st.snoozeUntil - Date.now();
+      if (remMs > 0) {
+        const mins = Math.max(1, Math.ceil(remMs / 60000));
+        return { cls: 'p-gold', text: `في فترة هدوء (متبقي ${mins} د)`, canReset: true };
+      }
+      if (st.snoozeCount > 0) return { cls: 'p-cyan', text: 'نشط — التنبيه القادم يتيح الإيقاف اليومي', canReset: true };
+      return { cls: 'p-green', text: 'نشط وجاهز للتنبيه', canReset: false };
+    }
+
+    function closeAdminGuard() {
+      _pendingAdminGuard = null;
+      const bg = document.getElementById('admin-guard-bg');
+      if (bg) bg.classList.remove('open');
+      if (!document.getElementById('sheet-bg')?.classList.contains('open')) {
+        unlockScroll();
+      }
+    }
+
+    function guardAdminAction(opts) {
+      // Only guard when operating from the Main Admin account & feature is enabled
+      if (!isMainAdmin() || !uiOn('featAdminGuard')) {
+        if (typeof opts.onContinue === 'function') opts.onContinue();
+        return;
+      }
+      const st = getAdminGuardState();
+      if (st.mutedToday || Date.now() < st.snoozeUntil) {
+        if (typeof opts.onContinue === 'function') opts.onContinue();
+        return;
+      }
+
+      _pendingAdminGuard = opts;
+      const nonAdminAccounts = DB.users.filter(u => u.role !== 'admin' && u.active !== false);
+      const canUnlockMuteToday = st.snoozeCount >= 1;
+      const isGpsMode = opts.mode === 'gps';
+      const accOpts = nonAdminAccounts.map(u => ({
+        value: u.id,
+        label: `${u.name} — ${u.roleTitle}${u.zone && u.zone !== 'الكل' ? ' (' + u.zone + ')' : ''}`
+      }));
+
+      const card = document.getElementById('admin-guard-card');
+      const bg = document.getElementById('admin-guard-bg');
+      if (!card || !bg) {
+        if (typeof opts.onContinue === 'function') opts.onContinue();
+        return;
+      }
+
+      card.innerHTML = `
+        <div class="between" style="gap:8px;">
+          <div class="row" style="gap:8px;min-width:0;">
+            <div class="ag-icon-badge">${I.alert}</div>
+            <div style="min-width:0;">
+              <strong style="font-size:13px;color:var(--gold);display:block;line-height:1.25;">تنبيه: إضافة من حساب الأدمن</strong>
+              <span style="font-size:10px;color:var(--muted);">${canUnlockMuteToday ? 'انتهت مهلة الـ 5 دقائق — يمكنك الآن إيقاف التنبيه لباقي اليوم' : 'سيتم التطبيق / الإضافة بشكل عام على كل الحسابات'}</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-icon" style="width:27px;height:27px;" onclick="closeAdminGuard()">${I.close}</button>
+        </div>
+
+        <div class="gl stack" style="padding:9px 10px;gap:4px;box-shadow:none;background:var(--calm-bg);border-color:rgba(255,214,10,0.28);">
+          <div style="font-size:11.6px;font-weight:900;color:var(--text);">الإجراء: ${esc(opts.label || 'إضافة عامة')}</div>
+          <div style="font-size:10.8px;color:var(--text-2);line-height:1.5;">
+            أنت حالياً داخل <strong>حساب الأدمن الرئيسي</strong>، وأي إضافة هنا بتتسجّل بشكل عام وتظهر في كل الحسابات. عايز تخصّصها لحساب معين ولا تكمّل؟
+          </div>
+        </div>
+
+        ${nonAdminAccounts.length ? `
+          <div class="gl stack" style="padding:9px 10px;gap:6px;box-shadow:none;background:var(--calm-bg);">
+            <label class="label" style="margin:0;color:var(--cyan);">تخصيص وإضافة في حساب معين:</label>
+            ${glassSelect('ag-acc-pick', accOpts, accOpts[0].value, '', true)}
+            <button type="button" class="btn btn-cyan btn-xs btn-block" style="height:32px;" onclick="resolveAdminGuard('account')">
+              ${I.switchU}<span>${isGpsMode ? 'توجيه إعدادات الـ GPS لهذا الحساب' : 'الانتقال والإضافة داخل هذا الحساب'}</span>
+            </button>
+          </div>
+        ` : `
+          <div style="font-size:10.3px;color:var(--muted);text-align:center;padding:4px 6px;">
+            لا توجد حسابات فرعية حالياً — يمكنك إنشاء حسابات مهندسين ومشرفين من تبويب الإدارة.
+          </div>
+        `}
+
+        <div class="stack" style="gap:6px;">
+          <button type="button" class="btn btn-primary btn-block" style="height:36px;" onclick="resolveAdminGuard('snooze5')">
+            ${I.clock}<span>أكمل كأدمن + نبّهني بعد 5 دقائق</span>
+          </button>
+
+          ${canUnlockMuteToday ? `
+            <button type="button" class="btn btn-green btn-block" style="height:35px;" onclick="resolveAdminGuard('muteToday')">
+              ${I.check}<span>أكمل + لا تنبّهني تاني النهارده</span>
+            </button>
+          ` : ''}
+
+          <div class="g-2" style="gap:6px;">
+            <button type="button" class="btn btn-calm btn-xs" style="height:31px;" onclick="resolveAdminGuard('once')">أكمل المرة دي فقط</button>
+            <button type="button" class="btn btn-red btn-xs" style="height:31px;" onclick="closeAdminGuard()">إلغاء</button>
+          </div>
+        </div>
+      `;
+
+      bg.classList.add('open');
+      lockScroll();
+    }
+
+    function resolveAdminGuard(decision) {
+      const opts = _pendingAdminGuard;
+      if (!opts) { closeAdminGuard(); return; }
+
+      if (decision === 'account') {
+        const pickedUid = document.getElementById('ag-acc-pick')?.value || '';
+        const targetU = getUser(pickedUid);
+        closeAdminGuard();
+        if (!targetU) { toast('اختر حساباً أولاً'); return; }
+
+        if (opts.mode === 'gps') {
+          state.gpsTargetId = targetU.id;
+          state.accGpsOpen = true;
+          renderMain(false);
+          toast(`تم التحويل لإعدادات GPS الخاصة بـ ${targetU.name}`);
+          return;
+        }
+
+        // Switch into that specific account so the item is added inside their isolated scope
+        switchUser(targetU.id);
+        if (typeof opts.onSwitchAccount === 'function') {
+          opts.onSwitchAccount(targetU);
+        }
+        return;
+      }
+
+      const st = getAdminGuardState();
+      if (decision === 'snooze5') {
+        st.snoozeUntil = Date.now() + (5 * 60 * 1000);
+        st.snoozeCount = Number(st.snoozeCount || 0) + 1;
+        saveAdminGuardState(st);
+        closeAdminGuard();
+        toast('تم تفعيل الهدوء لمدة 5 دقائق — يمكنك الإضافة بحرية');
+        if (typeof opts.onContinue === 'function') opts.onContinue();
+        return;
+      }
+
+      if (decision === 'muteToday') {
+        st.mutedToday = true;
+        st.snoozeUntil = 0;
+        saveAdminGuardState(st);
+        closeAdminGuard();
+        toast('تم إيقاف تحذير الأدمن لباقي اليوم');
+        if (typeof opts.onContinue === 'function') opts.onContinue();
+        return;
+      }
+
+      // 'once'
+      closeAdminGuard();
+      if (typeof opts.onContinue === 'function') opts.onContinue();
+    }
+
+    document.getElementById('admin-guard-bg').addEventListener('click', e => {
+      if (e.target.id === 'admin-guard-bg') closeAdminGuard();
+    });
+
     /* ----- STRICT ACCOUNT DATA ISOLATION ENGINE (Requirement #1 & #13) ----- */
     const TRADE_TO_STAGE_LEVEL = {
       'تصميم ومقايسات': 1,
@@ -1630,6 +1876,79 @@
       return Boolean(u && u.role === 'worker');
     }
 
+    function isForemanAccount(u = state.currentUser) {
+      return Boolean(u && u.role === 'foreman');
+    }
+
+    function isRestrictedPortal(u = state.currentUser) {
+      return isWorkerAccount(u) || isForemanAccount(u);
+    }
+
+    function resolveSiteGPSConfig(clientId = '', userId = '') {
+      const cli = clientId ? getClient(clientId) : null;
+      if (cli && Number(cli.gpsLat) && Number(cli.gpsLng)) {
+        return {
+          configured: true,
+          source: 'client',
+          label: cli.name,
+          lat: Number(cli.gpsLat),
+          lng: Number(cli.gpsLng),
+          radius: Number(cli.gpsRadius || 150),
+          addressText: cli.gpsAddress || cli.address || cli.area,
+          start: DB.settings.gpsGlobal.start || '09:00',
+          end: DB.settings.gpsGlobal.end || '17:00',
+          grace: Number(DB.settings.gpsGlobal.grace || 15)
+        };
+      }
+      const ov = userId && DB.settings.gpsOverrides ? DB.settings.gpsOverrides[userId] : null;
+      if (ov && Number(ov.lat) && Number(ov.lng)) {
+        return {
+          configured: true,
+          source: 'override',
+          label: cli ? cli.name : 'الموقع المخصص',
+          lat: Number(ov.lat),
+          lng: Number(ov.lng),
+          radius: Number(ov.radius || 150),
+          addressText: ov.addressText || '',
+          start: ov.start || '09:00',
+          end: ov.end || '17:00',
+          grace: Number(ov.grace || 15)
+        };
+      }
+      const gl = DB.settings.gpsGlobal || {};
+      if (Number(gl.lat) && Number(gl.lng)) {
+        return {
+          configured: true,
+          source: 'global',
+          label: cli ? cli.name : 'موقع الشركة المعتمد',
+          lat: Number(gl.lat),
+          lng: Number(gl.lng),
+          radius: Number(gl.radius || 150),
+          addressText: gl.addressText || '',
+          start: gl.start || '09:00',
+          end: gl.end || '17:00',
+          grace: Number(gl.grace || 15)
+        };
+      }
+      return {
+        configured: false,
+        source: 'none',
+        label: cli ? cli.name : 'الموقع غير محدد',
+        lat: 0,
+        lng: 0,
+        radius: Number(gl.radius || 150),
+        addressText: 'لم يتم تحديد إحداثيات الموقع بعد',
+        start: gl.start || '09:00',
+        end: gl.end || '17:00',
+        grace: Number(gl.grace || 15)
+      };
+    }
+
+    function getTodayWorkerAttendance(wid) {
+      const today = todayStr();
+      return (DB.workerAttendance || []).find(a => a.workerId === wid && a.date === today) || null;
+    }
+
     function uiOn(flagKey) {
       if (!DB || !DB.settings || !DB.settings.uiFlags) return true;
       return DB.settings.uiFlags[flagKey] !== false;
@@ -1671,6 +1990,7 @@
           { value: 'engineer', label: 'مهندس' },
           { value: 'supervisor', label: 'مشرف تنفيذ' },
           { value: 'site_supervisor', label: 'مشرف موقع' },
+          { value: 'foreman', label: 'ريس عمال' },
           { value: 'worker', label: 'عامل / صنايعي' }
         ];
       }
@@ -1678,10 +1998,17 @@
         return [
           { value: 'supervisor', label: 'مشرف تنفيذ' },
           { value: 'site_supervisor', label: 'مشرف موقع' },
+          { value: 'foreman', label: 'ريس عمال' },
           { value: 'worker', label: 'عامل / صنايعي' }
         ];
       }
       if ((u.role === 'supervisor' || u.role === 'site_supervisor') && hasPerm('createAccounts', u)) {
+        return [
+          { value: 'foreman', label: 'ريس عمال' },
+          { value: 'worker', label: 'عامل / صنايعي' }
+        ];
+      }
+      if (u.role === 'foreman' && hasPerm('createAccounts', u)) {
         return [
           { value: 'worker', label: 'عامل / صنايعي' }
         ];
@@ -1691,12 +2018,13 @@
 
     function getUserSupervisorTarget(u = state.currentUser) {
       if (!u) return null;
-      if (u.managerId && getUser(u.managerId)) return getUser(u.managerId);
       if (u.role === 'worker' && u.workerId) {
         const w = getWorker(u.workerId);
+        if (w && w.foremanId && getUser(w.foremanId)) return getUser(w.foremanId);
         if (w && w.supervisorId && getUser(w.supervisorId)) return getUser(w.supervisorId);
         if (w && w.engineerId && getUser(w.engineerId)) return getUser(w.engineerId);
       }
+      if (u.managerId && getUser(u.managerId)) return getUser(u.managerId);
       return DB.users.find(x => x.role === 'admin') || null;
     }
 
@@ -1775,18 +2103,33 @@
       if (u.role === 'supervisor' || u.role === 'site_supervisor') {
         return DB.clients.filter(c => c.supervisorId === u.id || c.createdBy === u.id);
       }
+      if (u.role === 'foreman') {
+        const crewCliIds = new Set(DB.workers.filter(w => w.foremanId === u.id).map(w => w.clientId).filter(Boolean));
+        if (u.clientId) crewCliIds.add(u.clientId);
+        return DB.clients.filter(c => crewCliIds.has(c.id));
+      }
       return DB.clients.filter(c => c.createdBy === u.id);
     }
 
     function getScopedWorkers(u = state.currentUser) {
       if (!u || isMainAdmin(u)) return DB.workers;
+      if (u.role === 'foreman') {
+        return DB.workers.filter(w => w.foremanId === u.id || w.createdBy === u.id);
+      }
+      const descIds = new Set(getDescendantUserIds(u.id));
       if (u.role === 'supervisor' || u.role === 'site_supervisor') {
-        return DB.workers.filter(w => w.supervisorId === u.id || w.createdBy === u.id);
+        return DB.workers.filter(w =>
+          w.supervisorId === u.id ||
+          descIds.has(w.foremanId) ||
+          w.createdBy === u.id
+        );
       }
       const myClientIds = new Set(getScopedClients(u).map(c => c.id));
       return DB.workers.filter(w =>
         w.supervisorId === u.id ||
         w.engineerId === u.id ||
+        descIds.has(w.foremanId) ||
+        descIds.has(w.supervisorId) ||
         w.createdBy === u.id ||
         myClientIds.has(w.clientId)
       );
@@ -1929,7 +2272,9 @@
        5. LOGIN & ADMIN SWITCHER (ZERO-REFRESH PATCHING)
        ========================================================================= */
     function defaultTabForUser(u) {
-      return (u && u.role === 'worker') ? 'w_gps' : 'clients';
+      if (u && u.role === 'worker') return 'w_gps';
+      if (u && u.role === 'foreman') return 'f_crew';
+      return 'clients';
     }
 
     function handleLogin(e) {
@@ -1989,6 +2334,7 @@
         const mR = state.switcherRole === 'الكل' ||
           (state.switcherRole === 'المهندسين' && u.role === 'engineer') ||
           (state.switcherRole === 'المشرفين' && (u.role === 'supervisor' || u.role === 'site_supervisor')) ||
+          (state.switcherRole === 'رؤساء' && u.role === 'foreman') ||
           (state.switcherRole === 'العمال' && u.role === 'worker');
         const mQ = !q || u.name.toLowerCase().includes(q) || u.roleTitle.toLowerCase().includes(q);
         return mR && mQ;
@@ -2001,7 +2347,7 @@
           </div>
           <input class="input" style="height:30px;font-size:11.2px;" placeholder="بحث بالاسم..." value="${esc(state.switcherSearch)}" oninput="state.switcherSearch=this.value;renderSwitcher();" />
           <div class="row" style="gap:4px;">
-            ${['الكل', 'المهندسين', 'المشرفين', 'العمال'].map(r => `
+            ${['الكل', 'المهندسين', 'المشرفين', 'رؤساء', 'العمال'].map(r => `
               <button type="button" class="btn btn-xs ${state.switcherRole === r ? 'btn-primary' : ''}" style="flex:1;padding:0 5px;font-size:10px;" onclick="state.switcherRole='${r}';renderSwitcher();">${r}</button>
             `).join('')}
           </div>
@@ -2019,14 +2365,15 @@
 
     function switchUser(uid) {
       const u = getUser(uid); if (!u) return;
-      const wasWorker = isWorkerAccount(state.currentUser);
-      const nowWorker = isWorkerAccount(u);
+      const prevMode = isWorkerAccount(state.currentUser) ? 'w' : isForemanAccount(state.currentUser) ? 'f' : 'm';
+      const nextMode = isWorkerAccount(u) ? 'w' : isForemanAccount(u) ? 'f' : 'm';
       state.currentUser = u;
       state.switcherOpen = false;
       state.activeClientId = null;
+      state.foremanGpsFix = null;
       state.treePath = [u.id];
       state.treeZone = null; state.treeFolder = null; state.treeTrade = null;
-      if (wasWorker !== nowWorker) {
+      if (prevMode !== nextMode) {
         state.tab = defaultTabForUser(u);
         state.shellMounted = false;
         saveSess();
@@ -2047,6 +2394,8 @@
     function openRequestsQuick() {
       if (isWorkerAccount()) {
         switchTab('w_reqs');
+      } else if (isForemanAccount()) {
+        switchTab('f_reqs');
       } else {
         state.manageSub = 'requests';
         state.reqFilter = 'incoming';
@@ -2078,7 +2427,7 @@
                 <span id="hdr-req-badge" class="hdr-badge" style="display:${pendingCnt > 0 ? 'inline-block' : 'none'};">${pendingCnt > 9 ? '9+' : pendingCnt}</span>
               </button>
             ` : ''}
-            ${!isWorkerAccount() && uiOn('featSearch') ? `<button type="button" class="btn btn-icon" onclick="openUnifiedSearch()" aria-label="البحث الموحد">${I.search}</button>` : ''}
+            ${!isRestrictedPortal() && uiOn('featSearch') ? `<button type="button" class="btn btn-icon" onclick="openUnifiedSearch()" aria-label="البحث الموحد">${I.search}</button>` : ''}
             ${isAdminSess ? `<button type="button" id="hdr-switcher-btn" class="btn btn-icon" onclick="event.stopPropagation();state.switcherOpen=!state.switcherOpen;renderSwitcher();" aria-label="تبديل الحساب">${I.switchU}</button>` : ''}
             <button type="button" id="hdr-theme-btn" class="btn btn-icon" onclick="applyTheme(state.theme==='dark'?'light':'dark');" aria-label="المظهر">${state.theme === 'dark' ? I.sun : I.moon}</button>
             <button type="button" class="btn btn-icon" onclick="logout()" aria-label="خروج">${I.logout}</button>
@@ -2100,11 +2449,17 @@
 
     function renderDockHTML() {
       const workerMode = isWorkerAccount();
+      const foremanMode = isForemanAccount();
       let tabs = [];
       if (workerMode) {
         if (uiOn('featGPS')) tabs.push({ id: 'w_gps', l: 'الحضور GPS', i: I.gps });
         if (uiOn('secRequests')) tabs.push({ id: 'w_reqs', l: 'النواقص والطلبات', i: I.bell });
         tabs.push({ id: 'w_account', l: 'حسابي', i: I.doc });
+      } else if (foremanMode) {
+        tabs.push({ id: 'f_crew', l: 'طاقمي GPS', i: I.workers });
+        tabs.push({ id: 'f_logs', l: 'سجل الحضور', i: I.gps });
+        if (uiOn('secRequests')) tabs.push({ id: 'f_reqs', l: 'الطلبات', i: I.bell });
+        tabs.push({ id: 'f_profile', l: 'حسابي', i: I.doc });
       } else {
         tabs.push({ id: 'clients', l: 'العملاء', i: I.clients });
         if (uiOn('tabWorkers')) tabs.push({ id: 'workers', l: 'العمال', i: I.workers });
@@ -2344,7 +2699,9 @@
     function doStaffGPS(type) {
       if (state.gpsBusy) return;
       const u = state.currentUser;
-      const cfg = DB.settings.gpsOverrides[u.id] || DB.settings.gpsGlobal;
+      const wLink = (u.role === 'worker' && u.workerId) ? getWorker(u.workerId) : null;
+      const siteCliId = wLink?.clientId || u.clientId || '';
+      const cfg = resolveSiteGPSConfig(siteCliId, u.id);
       if (!navigator.geolocation) {
         toast('المتصفح لا يدعم تحديد الموقع الجغرافي GPS');
         return;
@@ -2355,13 +2712,14 @@
         pos => {
           state.gpsBusy = false;
           const lat = pos.coords.latitude, lng = pos.coords.longitude;
-          let distM = 0;
-          if (cfg.lat && cfg.lng && (Number(cfg.lat) !== 0 || Number(cfg.lng) !== 0)) {
-            distM = calcDistanceMeters(lat, lng, Number(cfg.lat), Number(cfg.lng));
-            if (distM > Number(cfg.radius || 150)) {
-              toast(`أنت خارج نطاق الموقع بـ ${distM} متر (المسموح ${cfg.radius}م)`);
-              return;
-            }
+          if (!cfg.configured) {
+            toast('لم يتم تحديد إحداثيات GPS للموقع بعد — تواصل مع المهندس/الأدمن');
+            return;
+          }
+          const distM = calcDistanceMeters(lat, lng, Number(cfg.lat), Number(cfg.lng));
+          if (distM > Number(cfg.radius || 150)) {
+            toast(`أنت خارج نطاق موقع "${cfg.label}" بـ ${distM}م (المسموح ${cfg.radius}م)`);
+            return;
           }
           const now = new Date();
           const hh = now.getHours(), mm = now.getMinutes();
@@ -2407,7 +2765,18 @@
       );
     }
 
-    function openAddClientModal() {
+    function openAddClientModal(bypassGuard = false) {
+      if (!bypassGuard && isMainAdmin()) {
+        guardAdminAction({
+          label: 'إضافة عميل / مشروع جديد',
+          onContinue: () => openAddClientModal(true),
+          onSwitchAccount: u => {
+            if (hasPerm('manageClients', u)) openAddClientModal(true);
+            else toast(`حساب ${u.name} لا يملك صلاحية إضافة عملاء`);
+          }
+        });
+        return;
+      }
       const code = 'AS-' + Math.floor(100 + Math.random() * 899);
       const engOpts = [{ value: '', label: 'بدون مهندس محدد' }, ...DB.users.filter(u => u.role === 'engineer' || u.role === 'admin').map(u => ({ value: u.id, label: `${u.name} (${u.roleTitle})` }))];
       const supOpts = [{ value: '', label: 'بدون مشرف محدد' }, ...DB.users.filter(u => u.role === 'supervisor' || u.role === 'site_supervisor').map(u => ({ value: u.id, label: `${u.name} (${u.roleTitle})` }))];
@@ -2423,6 +2792,17 @@
           <div class="g-2">
             <div><label class="label">المهندس المسؤول</label>${glassSelect('nc-eng', engOpts, engOpts[0]?.value || '')}</div>
             <div><label class="label">المشرف</label>${glassSelect('nc-sup', supOpts, supOpts[0]?.value || '')}</div>
+          </div>
+          <div class="gl stack" style="padding:9px 10px;gap:6px;box-shadow:none;background:var(--calm-bg);">
+            <div class="between">
+              <strong style="font-size:11px;color:var(--cyan);">${I.gps} موقع المشروع بالـ GPS (لحضور العمال والريس)</strong>
+              <button type="button" class="btn btn-cyan btn-xs" onclick="captureNewClientGPS()">التقاط الآن</button>
+            </div>
+            <div class="g-2">
+              <div><label class="label">خط العرض Lat</label><input id="nc-lat" class="input tabular" placeholder="اختياري" readonly /></div>
+              <div><label class="label">خط الطول Lng</label><input id="nc-lng" class="input tabular" placeholder="اختياري" readonly /></div>
+            </div>
+            <div><label class="label">نطاق الحضور المسموح حول الموقع (متر)</label><input id="nc-rad" type="number" min="20" class="input tabular" value="150" /></div>
           </div>
           <button type="submit" class="btn btn-primary btn-block">حفظ وإنشاء المراحل (${getStageTemplates().length})</button>
         </form>
@@ -2440,9 +2820,86 @@
         area: document.getElementById('nc-area').value, address: document.getElementById('nc-addr').value.trim(),
         budget: Number(document.getElementById('nc-bud').value || 0), status: 'نشط',
         engineerId: engVal, supervisorId: supVal, createdBy: u.id,
+        gpsLat: Number(document.getElementById('nc-lat')?.value || 0),
+        gpsLng: Number(document.getElementById('nc-lng')?.value || 0),
+        gpsRadius: Number(document.getElementById('nc-rad')?.value || 150),
+        gpsAddress: document.getElementById('nc-addr').value.trim(),
         stages: buildClientStages(1, null), expenses: [], notes: []
       };
       DB.clients.unshift(c); saveDB(); closeSheet(); renderMain(false); toast('تم إنشاء ملف العميل بنجاح');
+    }
+
+    function captureNewClientGPS() {
+      if (!navigator.geolocation) { toast('المتصفح لا يدعم الـ GPS'); return; }
+      toast('جاري التقاط موقع المشروع...');
+      navigator.geolocation.getCurrentPosition(
+        p => {
+          const latEl = document.getElementById('nc-lat');
+          const lngEl = document.getElementById('nc-lng');
+          if (latEl) latEl.value = p.coords.latitude.toFixed(5);
+          if (lngEl) lngEl.value = p.coords.longitude.toFixed(5);
+          toast('تم التقاط إحداثيات موقع المشروع بنجاح');
+        },
+        () => toast('تعذر التقاط الـ GPS — تأكد من تفعيل صلاحية الموقع'),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function openClientGPSModal(cid) {
+      const c = getClient(cid); if (!c) return;
+      const returnFn = () => openClientSheet(cid, 'stages');
+      openSheet(`موقع المشروع GPS — ${c.name}`, `
+        <form class="stack" onsubmit="saveClientGPS(event,'${c.id}')">
+          <div class="gl" style="padding:8px 10px;box-shadow:none;background:var(--calm-bg);font-size:11px;color:var(--text-2);">
+            تحديد موقع المشروع بيضمن إن ريس العمال والعمال ميقدروش يسجّلوا حضور أو انصراف غير من داخل نطاق الموقع ده فقط.
+          </div>
+          <button type="button" class="btn btn-cyan btn-block" onclick="captureExistingClientGPS()">${I.gps}<span>التقاط موقعي الحالي كـ موقع للمشروع</span></button>
+          <div class="g-2">
+            <div><label class="label">خط العرض Lat</label><input id="cg-lat" class="input tabular" value="${c.gpsLat || ''}" readonly /></div>
+            <div><label class="label">خط الطول Lng</label><input id="cg-lng" class="input tabular" value="${c.gpsLng || ''}" readonly /></div>
+          </div>
+          <div><label class="label">نطاق الحضور المسموح حول الموقع (متر)</label><input id="cg-rad" type="number" min="20" class="input tabular" value="${c.gpsRadius || 150}" required /></div>
+          <div><label class="label">وصف العنوان</label><input id="cg-addr" class="input" value="${esc(c.gpsAddress || c.address || '')}" /></div>
+          <div class="g-2">
+            <button type="button" class="btn" onclick="openClientSheet('${c.id}','stages')">رجوع</button>
+            <button type="submit" class="btn btn-primary">حفظ موقع المشروع</button>
+          </div>
+        </form>
+      `, returnFn);
+    }
+
+    function captureExistingClientGPS() {
+      if (!navigator.geolocation) { toast('المتصفح لا يدعم الـ GPS'); return; }
+      toast('جاري التقاط موقع المشروع...');
+      navigator.geolocation.getCurrentPosition(
+        async p => {
+          const lat = p.coords.latitude, lng = p.coords.longitude;
+          const latEl = document.getElementById('cg-lat');
+          const lngEl = document.getElementById('cg-lng');
+          const addrEl = document.getElementById('cg-addr');
+          if (latEl) latEl.value = lat.toFixed(5);
+          if (lngEl) lngEl.value = lng.toFixed(5);
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar`);
+            const data = await res.json();
+            if (data && data.display_name && addrEl) addrEl.value = data.display_name;
+          } catch (e) {}
+          toast('تم التقاط موقع المشروع — اضغط حفظ للتأكيد');
+        },
+        () => toast('تعذر الوصول للـ GPS — فعّل صلاحية الموقع وحاول مجدداً'),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function saveClientGPS(e, cid) {
+      e.preventDefault();
+      const c = getClient(cid); if (!c) return;
+      c.gpsLat = Number(document.getElementById('cg-lat')?.value || 0);
+      c.gpsLng = Number(document.getElementById('cg-lng')?.value || 0);
+      c.gpsRadius = Number(document.getElementById('cg-rad')?.value || 150);
+      c.gpsAddress = document.getElementById('cg-addr')?.value.trim() || c.address;
+      saveDB(); toast('تم حفظ موقع المشروع بالـ GPS بنجاح');
+      openClientSheet(cid, 'stages');
     }
 
     /* =========================================================================
@@ -2786,6 +3243,7 @@
           <button type="button" class="chip ${state.clientSubTab === 'expenses' ? 'active' : ''}" onclick="state.clientSubTab='expenses';renderClientSheetContent(false);">المصاريف والفواتير</button>
           <button type="button" class="chip ${state.clientSubTab === 'suppliers' ? 'active' : ''}" onclick="state.clientSubTab='suppliers';renderClientSheetContent(false);">أصحاب البنود</button>
           <button type="button" class="chip ${state.clientSubTab === 'notes' ? 'active' : ''}" onclick="state.clientSubTab='notes';renderClientSheetContent(false);">الملاحظات</button>
+          ${(isMainAdmin() || hasPerm('manageClients')) ? `<button type="button" class="chip" style="border-color:rgba(100,210,255,0.4);color:var(--cyan);" onclick="openClientGPSModal('${c.id}')">${I.gps}<span>${c.gpsLat ? 'GPS مفعّل' : 'تحديد GPS'}</span></button>` : ''}
         </div>
         ${tabBody}
       `, null);
@@ -3014,7 +3472,21 @@
     /* ----- SEQUENTIAL STEP-BY-STEP ADD EXPENSE WIZARD (Requirement #7) -----
        Order: Item Name -> Trade -> Supplier -> Amount -> Who Paid -> Add Another Item
        Plus clean separated Stage selector at top & spacious uncropped dropdowns! */
-    function openBatchExpenseModal(cid, presetLvl = null, appendInvoiceId = null) {
+    function openBatchExpenseModal(cid, presetLvl = null, appendInvoiceId = null, bypassGuard = false) {
+      if (!bypassGuard && isMainAdmin()) {
+        guardAdminAction({
+          label: 'إضافة مصروف / فاتورة جديدة',
+          onContinue: () => openBatchExpenseModal(cid, presetLvl, appendInvoiceId, true),
+          onSwitchAccount: u => {
+            if (hasPerm('manageExpenses', u) && getScopedClients(u).some(c => c.id === cid)) {
+              openBatchExpenseModal(cid, presetLvl, appendInvoiceId, true);
+            } else {
+              toast(`تم الانتقال لحساب ${u.name} — افتح أي عميل تابع له لإضافة المصروف`);
+            }
+          }
+        });
+        return;
+      }
       if (!hasPerm('manageExpenses')) { toast('ليس لديك صلاحية إضافة مصاريف'); return; }
       const c = getClient(cid);
       state.batchExpenses = [];
@@ -3399,7 +3871,10 @@
               <strong style="font-size:14px;">العمال واليوميات (${wrks.length})</strong>
               <div style="font-size:10.5px;color:var(--muted);">إجمالي المستحقات الصافية: <strong class="tabular" style="color:var(--text);">${fmt(totalDue)}</strong> ج.م</div>
             </div>
-            ${hasPerm('manageWorkers') ? `<button type="button" class="btn btn-primary btn-xs" onclick="openAddWorkerModal()">${I.plus}<span>إضافة عامل</span></button>` : ''}
+            <div class="row" style="gap:4px;">
+              <button type="button" class="btn btn-cyan btn-xs" onclick="openWorkersGPSLogModal()">${I.gps}<span>سجل GPS</span></button>
+              ${hasPerm('manageWorkers') ? `<button type="button" class="btn btn-primary btn-xs" onclick="openAddWorkerModal()">${I.plus}<span>إضافة عامل</span></button>` : ''}
+            </div>
           </div>
 
           <div class="stack">
@@ -3410,8 +3885,16 @@
                 <div class="gl" style="padding:10px 12px;">
                   <div class="between" style="margin-bottom:6px;">
                     <div>
-                      <strong style="font-size:13px;">${esc(w.name)}</strong>
+                      <div class="row" style="gap:5px;flex-wrap:wrap;">
+                        <strong style="font-size:13px;">${esc(w.name)}</strong>
+                        ${w.foremanId && getUser(w.foremanId) ? `<span class="pill p-purple" style="font-size:9px;">الريس: ${esc(getUser(w.foremanId).name)}</span>` : ''}
+                      </div>
                       <div style="font-size:10.5px;color:var(--muted);">${esc(w.trade)} • ${esc(getClient(w.clientId)?.name || 'موقع عام')} • اليومية <strong class="tabular">${fmt(w.dailyRate)}</strong> ج.م</div>
+                      ${(() => {
+                        const att = getTodayWorkerAttendance(w.id);
+                        if (!att) return '';
+                        return `<div style="font-size:9.6px;color:var(--cyan);margin-top:2px;">GPS اليوم: حضور <strong class="tabular">${esc(att.checkIn)}</strong>${att.checkOut && att.checkOut !== '-' ? ` • انصراف <strong class="tabular">${esc(att.checkOut)}</strong>` : ''} • ${att.distM}م (${esc(att.recordedByName)})</div>`;
+                      })()}
                     </div>
                     <div class="row" style="gap:4px;">
                       ${hasUndo ? `<button type="button" class="btn btn-calm btn-xs" onclick="undoWorkerAction('${w.id}')" title="تراجع عن آخر حركة">${I.undo}<span>تراجع</span></button>` : ''}
@@ -3506,10 +3989,22 @@
       saveDB(); renderMain(false);
     }
 
-    function openAddWorkerModal() {
+    function openAddWorkerModal(bypassGuard = false) {
+      if (!bypassGuard && isMainAdmin()) {
+        guardAdminAction({
+          label: 'إضافة عامل جديد',
+          onContinue: () => openAddWorkerModal(true),
+          onSwitchAccount: u => {
+            if (hasPerm('manageWorkers', u)) openAddWorkerModal(true);
+            else toast(`حساب ${u.name} لا يملك صلاحية إضافة عمال`);
+          }
+        });
+        return;
+      }
       const tradeOpts = getTradesList().map(t => ({ value: t, label: t }));
-      const rawSups = getScopedUsers().filter(u => u.role !== 'worker').map(u => ({ value: u.id, label: `${u.name} (${u.roleTitle})` }));
+      const rawSups = getScopedUsers().filter(u => u.role !== 'worker' && u.role !== 'foreman').map(u => ({ value: u.id, label: `${u.name} (${u.roleTitle})` }));
       const supOpts = rawSups.length ? rawSups : [{ value: state.currentUser.id, label: state.currentUser.name }];
+      const foremanOpts = [{ value: '', label: 'بدون ريس عمال محدد' }, ...getScopedUsers().filter(u => u.role === 'foreman').map(u => ({ value: u.id, label: `${u.name} (${u.zone || 'عام'})` }))];
       const cliOpts = [{ value: '', label: 'موقع عام (بدون عميل)' }, ...getScopedClients().map(c => ({ value: c.id, label: c.name }))];
       openSheet('إضافة عامل جديد', `
         <form class="stack" onsubmit="saveNewWorker(event)">
@@ -3524,8 +4019,9 @@
           </div>
           <div class="g-2">
             <div><label class="label">المشرف المسؤول</label>${glassSelect('nw-sup', supOpts, supOpts[0]?.value || '')}</div>
-            <div><label class="label">الموقع / العميل الحالي</label>${glassSelect('nw-cli', cliOpts, cliOpts[0]?.value || '')}</div>
+            <div><label class="label">ريس العمال</label>${glassSelect('nw-frm', foremanOpts, state.currentUser.role === 'foreman' ? state.currentUser.id : '')}</div>
           </div>
+          <div><label class="label">الموقع / العميل الحالي</label>${glassSelect('nw-cli', cliOpts, cliOpts[0]?.value || '')}</div>
           <div class="g-2">
             <div><label class="label">تاريخ التعيين</label><input id="nw-date" type="date" class="input tabular" value="${todayStr()}" /></div>
             <div><label class="label">ملاحظات</label><input id="nw-note" class="input" /></div>
@@ -3541,7 +4037,8 @@
         id: 'w_' + Date.now(), name: document.getElementById('nw-name').value.trim(),
         trade: document.getElementById('nw-trade').value, phone: document.getElementById('nw-phone').value.trim(),
         dailyRate: Number(document.getElementById('nw-rate').value || 350), overtimeRate: Number(document.getElementById('nw-ot').value || 50),
-        supervisorId: isMainAdmin() ? document.getElementById('nw-sup').value : state.currentUser.id,
+        supervisorId: isMainAdmin() ? document.getElementById('nw-sup').value : (state.currentUser.role === 'foreman' ? (state.currentUser.managerId || state.currentUser.id) : state.currentUser.id),
+        foremanId: state.currentUser.role === 'foreman' ? state.currentUser.id : (document.getElementById('nw-frm')?.value || ''),
         engineerId: state.currentUser.role === 'engineer' ? state.currentUser.id : undefined,
         createdBy: state.currentUser.id,
         clientId: document.getElementById('nw-cli').value,
@@ -3645,6 +4142,7 @@
       const f = calcWorkerFin(w);
       const tradeOpts = getTradesList().map(t => ({ value: t, label: t }));
       const cliOpts = [{ value: '', label: 'موقع عام (بدون عميل)' }, ...getScopedClients().map(c => ({ value: c.id, label: c.name }))];
+      const foremanOpts = [{ value: '', label: 'بدون ريس عمال' }, ...getScopedUsers().filter(u => u.role === 'foreman').map(u => ({ value: u.id, label: `${u.name} (${u.zone || 'عام'})` }))];
       const txOpts = [
         { value: 'advance', label: 'سلفة (Advance)' },
         { value: 'deduction', label: 'خصم تلفيات (Deduction)' },
@@ -3664,6 +4162,7 @@
               <div><label class="label">اليومية (ج.م)</label><input id="ew-rate" type="number" class="input tabular" value="${w.dailyRate}" required /></div>
               <div><label class="label">العميل الحالي</label>${glassSelect('ew-cli', cliOpts, w.clientId)}</div>
             </div>
+            <div><label class="label">ريس العمال المسئول</label>${glassSelect('ew-frm', foremanOpts, w.foremanId || '', '', true)}</div>
             <div><label class="label">ملاحظات</label><input id="ew-note" class="input" value="${esc(w.notes || '')}" /></div>
             <button type="submit" class="btn btn-primary btn-block">حفظ التعديلات</button>
           </form>
@@ -3739,6 +4238,7 @@
       w.phone = document.getElementById('ew-phone').value.trim();
       w.dailyRate = Number(document.getElementById('ew-rate').value || 350);
       w.clientId = document.getElementById('ew-cli').value;
+      w.foremanId = document.getElementById('ew-frm')?.value || '';
       w.notes = document.getElementById('ew-note').value.trim();
       saveDB(); renderMain(false); toast('تم حفظ بيانات العامل'); openWorkerHub(wid, 'edit');
     }
@@ -3756,6 +4256,29 @@
       const w = getWorker(wid); if (!w) return;
       w.ledger = w.ledger.filter(x => x.id !== tid);
       saveDB(); renderMain(false); openWorkerHub(wid, 'ledger'); toast('تم حذف الحركة');
+    }
+
+    function openWorkersGPSLogModal() {
+      const scopedWIds = new Set(getScopedWorkers().map(w => w.id));
+      const logs = (DB.workerAttendance || []).filter(a => scopedWIds.has(a.workerId));
+      openSheet(`سجل حضور وانصراف العمال GPS (${logs.length})`, `
+        <div class="stack">
+          ${logs.map(a => `
+            <div class="gl stack" style="padding:9px 10px;gap:4px;box-shadow:none;background:var(--calm-bg);">
+              <div class="between">
+                <strong style="font-size:12px;">${esc(a.workerName)}</strong>
+                <span class="pill ${a.status === 'حاضر' ? 'p-green' : a.status === 'نصف يوم' ? 'p-gold' : 'p-red'}">${esc(a.status)}</span>
+              </div>
+              <div style="font-size:10.3px;color:var(--muted);">
+                <span class="tabular">${esc(a.date)}</span> • حضور: <strong class="tabular" style="color:var(--text);">${esc(a.checkIn)}</strong> • انصراف: <strong class="tabular" style="color:var(--text);">${esc(a.checkOut || '-')}</strong>
+              </div>
+              <div style="font-size:9.8px;color:var(--cyan);">
+                الموقع: ${esc(a.siteName)} • المسافة: <strong class="tabular">${a.distM}م</strong>${a.outDistM !== undefined ? ` / انصراف ${a.outDistM}م` : ''} • بواسطة: ${esc(a.recordedByName)}
+              </div>
+            </div>
+          `).join('') || `<div style="text-align:center;color:var(--muted);padding:18px;">لا توجد سجلات حضور GPS للعمال بعد.</div>`}
+        </div>
+      `);
     }
 
     /* =========================================================================
@@ -3848,7 +4371,18 @@
       `;
     }
 
-    function openAddSupplierModal() {
+    function openAddSupplierModal(bypassGuard = false) {
+      if (!bypassGuard && isMainAdmin()) {
+        guardAdminAction({
+          label: 'إضافة صاحب بند / مورد جديد',
+          onContinue: () => openAddSupplierModal(true),
+          onSwitchAccount: u => {
+            if (hasPerm('manageSuppliers', u)) openAddSupplierModal(true);
+            else toast(`حساب ${u.name} لا يملك صلاحية إضافة موردين`);
+          }
+        });
+        return;
+      }
       const tradeOpts = getTradesList().map(t => ({ value: t, label: t }));
       openSheet('إضافة صاحب بند / مورد', `
         <form class="stack" onsubmit="saveNewSupplier(event)">
@@ -4092,7 +4626,14 @@
       refreshOrgTreeSlot();
     }
 
-    function openAddZoneModal() {
+    function openAddZoneModal(bypassGuard = false) {
+      if (!bypassGuard && isMainAdmin()) {
+        guardAdminAction({
+          label: 'إضافة منطقة عمل جديدة لكل الحسابات',
+          onContinue: () => openAddZoneModal(true)
+        });
+        return;
+      }
       const engOpts = [
         { value: '', label: 'بدون تعيين مهندس الآن' },
         ...DB.users.filter(u => u.role === 'engineer').map(u => ({ value: u.id, label: `${u.name} (${u.zone || 'بدون منطقة'})` }))
@@ -4136,6 +4677,7 @@
       if (isWorkers) return 'العمال والصنايعية';
       if (children.every(x => x.role === 'engineer')) return 'المهندسين';
       if (children.every(x => x.role === 'supervisor' || x.role === 'site_supervisor')) return 'المشرفين';
+      if (children.every(x => x.role === 'foreman')) return 'رؤساء العمال';
       return 'الفريق التابع';
     }
 
@@ -4273,7 +4815,7 @@
               ${currentUsers.map(u => {
                 const isSel = selectedId === u.id;
                 const subCnt = DB.users.filter(x => x.managerId === u.id).length;
-                const wrkCnt = DB.workers.filter(w => w.supervisorId === u.id).length;
+                const wrkCnt = DB.workers.filter(w => w.foremanId === u.id || (!w.foremanId && w.supervisorId === u.id)).length;
                 const badgeTxt = subCnt ? `${subCnt} تابعين` : (wrkCnt ? `${wrkCnt} عمال` : 'فردي');
                 return `
                   <div class="org-node-card ${isSel ? 'selected-node' : ''}" onclick="selectOrgTreeNode('${u.id}', ${depth})">
@@ -4293,7 +4835,7 @@
         if (selectedId && currentUsers.some(u => u.id === selectedId)) {
           const selUser = getUser(selectedId);
           const nextUsers = DB.users.filter(u => u.managerId === selectedId);
-          const directWorkers = DB.workers.filter(w => w.supervisorId === selectedId);
+          const directWorkers = DB.workers.filter(w => w.foremanId === selectedId || (!w.foremanId && w.supervisorId === selectedId));
           const scopedWrks = selUser ? getScopedWorkers(selUser) : [];
 
           if (nextUsers.length > 0) {
@@ -4929,7 +5471,18 @@
       `;
     }
 
-    function openAddWarehouseModal() {
+    function openAddWarehouseModal(bypassGuard = false) {
+      if (!bypassGuard && isMainAdmin()) {
+        guardAdminAction({
+          label: 'إنشاء مخزن جديد',
+          onContinue: () => openAddWarehouseModal(true),
+          onSwitchAccount: u => {
+            if (hasPerm('manageInventory', u)) openAddWarehouseModal(true);
+            else toast(`حساب ${u.name} لا يملك صلاحية المخازن`);
+          }
+        });
+        return;
+      }
       const zoneOpts = [{ value: 'الكل', label: 'عام / كل المناطق' }, ...getZonesList().map(z => ({ value: z, label: z }))];
       const ownerOpts = isMainAdmin()
         ? DB.users.filter(u => u.role !== 'worker').map(u => ({ value: u.id, label: `${u.name} (${u.roleTitle})` }))
@@ -5050,7 +5603,18 @@
       toast(dir === 'in' ? `تمت إضافة ${q} ${it.unit}` : `تم صرف ${q} ${it.unit} بنجاح`);
     }
 
-    function openAddTreasuryModal() {
+    function openAddTreasuryModal(bypassGuard = false) {
+      if (!bypassGuard && isMainAdmin()) {
+        guardAdminAction({
+          label: 'إنشاء خزنة / عهدة جديدة',
+          onContinue: () => openAddTreasuryModal(true),
+          onSwitchAccount: u => {
+            if (hasPerm('manageInventory', u)) openAddTreasuryModal(true);
+            else toast(`حساب ${u.name} لا يملك صلاحية الخزن`);
+          }
+        });
+        return;
+      }
       const typeOpts = [
         { value: 'custody', label: 'عهدة مهندس / مشرف' },
         { value: 'personal', label: 'خزنة خاصة لشغلي' },
@@ -5175,6 +5739,7 @@
         { value: 'engineer', label: 'المهندسين' },
         { value: 'supervisor', label: 'مشرفي التنفيذ' },
         { value: 'site_supervisor', label: 'مشرفي المواقع' },
+        { value: 'foreman', label: 'رؤساء العمال' },
         { value: 'worker', label: 'العمال' }
       ];
       const pendingCnt = getPendingIncomingRequestsCount();
@@ -5413,12 +5978,14 @@
 
     function onAccRolePicked(val) {
       const wrkSec = document.getElementById('ua-worker-fields');
+      const frmSec = document.getElementById('ua-foreman-fields');
       const permSec = document.getElementById('ua-perms-sec');
       const titleInp = document.getElementById('ua-title');
       if (wrkSec) wrkSec.style.display = val === 'worker' ? 'flex' : 'none';
+      if (frmSec) frmSec.style.display = val === 'foreman' ? 'flex' : 'none';
       if (permSec) permSec.style.display = val === 'worker' ? 'none' : 'block';
       if (titleInp && !titleInp.dataset.touched) {
-        const defaults = { engineer: 'مهندس موقع', supervisor: 'مشرف تنفيذ', site_supervisor: 'مشرف موقع', worker: 'صنايعي / عامل' };
+        const defaults = { engineer: 'مهندس موقع', supervisor: 'مشرف تنفيذ', site_supervisor: 'مشرف موقع', foreman: 'ريس عمال', worker: 'صنايعي / عامل' };
         titleInp.value = defaults[val] || '';
       }
       // Update default permission checkboxes respecting creator's own permissions
@@ -5468,7 +6035,13 @@
           </div>
           <div class="g-2">
             <div><label class="label">الرتبة / الدور</label>${glassSelect('ua-role', roleOpts, initRole, "onAccRolePicked(val);", true)}</div>
-            <div><label class="label">المسمى الوظيفي</label><input id="ua-title" class="input" value="${esc(u?.roleTitle || (initRole === 'worker' ? 'صنايعي / عامل' : initRole === 'engineer' ? 'مهندس موقع' : 'مشرف تنفيذ'))}" oninput="this.dataset.touched='1'" required /></div>
+            <div><label class="label">المسمى الوظيفي</label><input id="ua-title" class="input" value="${esc(u?.roleTitle || (initRole === 'worker' ? 'صنايعي / عامل' : initRole === 'foreman' ? 'ريس عمال' : initRole === 'engineer' ? 'مهندس موقع' : 'مشرف تنفيذ'))}" oninput="this.dataset.touched='1'" required /></div>
+          </div>
+
+          <!-- حقول ربط ريس العمال بالموقع -->
+          <div id="ua-foreman-fields" class="gl stack" style="padding:9px 10px;gap:7px;box-shadow:none;display:${initRole === 'foreman' ? 'flex' : 'none'};">
+            <strong style="font-size:11px;color:var(--purple);">تعيين موقع العمل لريس العمال (للتحقق من GPS)</strong>
+            <div><label class="label">المشروع / الموقع المسئول عنه</label>${glassSelect('ua-fcli', [{ value: '', label: 'حسب موقع كل عامل' }, ...getScopedClients(curU).map(c => ({ value: c.id, label: `${c.name} (${c.area})` }))], u?.clientId || '', '', true)}</div>
           </div>
 
           <!-- حقول ربط العامل لو الرتبة عامل -->
@@ -5554,7 +6127,8 @@
             phone,
             dailyRate: Number(document.getElementById('ua-wrate')?.value || 350),
             overtimeRate: 50,
-            supervisorId: mgrId,
+            supervisorId: getUser(mgrId)?.role === 'foreman' ? (getUser(mgrId).managerId || mgrId) : mgrId,
+            foremanId: getUser(mgrId)?.role === 'foreman' ? mgrId : (state.currentUser.role === 'foreman' ? state.currentUser.id : ''),
             engineerId: state.currentUser.role === 'engineer' ? state.currentUser.id : undefined,
             zone,
             createdBy: state.currentUser.id,
@@ -5589,6 +6163,7 @@
         hireDate,
         active: true,
         perms,
+        ...(role === 'foreman' ? { clientId: document.getElementById('ua-fcli')?.value || '' } : {}),
         ...(workerId ? { workerId } : {})
       };
 
@@ -5737,6 +6312,314 @@
                 <strong class="tabular">${fmt(tx.amount)} ج.م</strong>
               </div>
             `).join('') || `<div style="text-align:center;color:var(--muted);padding:12px;">لا توجد حركات مسجلة في حسابك بعد.</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       11E. FOREMAN PORTAL (ريس العمال) — STRICT SITE-GEOFENCE GPS CREW ATTENDANCE
+       ========================================================================= */
+    function isForemanFixFresh() {
+      return Boolean(state.foremanGpsFix && (Date.now() - state.foremanGpsFix.at) < 300000);
+    }
+
+    function captureForemanLiveGPS(onDone = null) {
+      if (state.gpsBusy) return;
+      if (!navigator.geolocation) {
+        toast('المتصفح لا يدعم تحديد الموقع الجغرافي GPS');
+        return;
+      }
+      state.gpsBusy = true;
+      toast('جاري التحقق من موقعك داخل نطاق الموقع بالـ GPS...');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          state.gpsBusy = false;
+          state.foremanGpsFix = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            at: Date.now()
+          };
+          if (typeof onDone === 'function') {
+            onDone(state.foremanGpsFix);
+          } else {
+            const u = state.currentUser;
+            const firstW = getScopedWorkers(u)[0];
+            const siteCfg = resolveSiteGPSConfig(u.clientId || firstW?.clientId || '', u.id);
+            if (siteCfg.configured) {
+              const d = calcDistanceMeters(state.foremanGpsFix.lat, state.foremanGpsFix.lng, siteCfg.lat, siteCfg.lng);
+              toast(d <= siteCfg.radius
+                ? `تم التحقق: أنت داخل موقع "${siteCfg.label}" (${d}م)`
+                : `تنبيه: أنت خارج نطاق "${siteCfg.label}" بـ ${d}م (المسموح ${siteCfg.radius}م)`
+              );
+            } else {
+              toast('تم التقاط موقعك — لكن لم يتم تحديد موقع المشروع بعد');
+            }
+            renderMain(false);
+          }
+        },
+        () => {
+          state.gpsBusy = false;
+          toast('تعذر التقاط الـ GPS — فعّل صلاحية الموقع في الموبايل وحاول مرة أخرى');
+        },
+        { enableHighAccuracy: true, timeout: 9000 }
+      );
+    }
+
+    function foremanMarkWorkerGPS(wid, actionType) {
+      const w = getWorker(wid); if (!w) return;
+      const u = state.currentUser;
+      const siteCfg = resolveSiteGPSConfig(w.clientId || u.clientId || '', u.id);
+      if (!siteCfg.configured) {
+        toast(`لا يمكن التسجيل: موقع "${siteCfg.label}" غير محدد بالـ GPS بعد — تواصل مع المهندس/الأدمن`);
+        return;
+      }
+
+      const executeWithFix = fix => {
+        const distM = calcDistanceMeters(fix.lat, fix.lng, siteCfg.lat, siteCfg.lng);
+        if (distM > siteCfg.radius) {
+          toast(`مرفوض! أنت خارج نطاق "${siteCfg.label}" بـ ${distM}م (المسموح ${siteCfg.radius}م فقط)`);
+          renderMain(false);
+          return;
+        }
+
+        const now = new Date();
+        const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const today = todayStr();
+        if (!Array.isArray(DB.workerAttendance)) DB.workerAttendance = [];
+        let rec = DB.workerAttendance.find(a => a.workerId === w.id && a.date === today);
+
+        if (actionType === 'out') {
+          if (!rec) {
+            rec = {
+              id: 'wa_' + Date.now(), workerId: w.id, workerName: w.name,
+              clientId: w.clientId || u.clientId || '', siteName: siteCfg.label,
+              date: today, status: w.todayStatus || 'حاضر', checkIn: '-', checkOut: time,
+              distM, outDistM: distM, lat: Number(fix.lat.toFixed(5)), lng: Number(fix.lng.toFixed(5)),
+              recordedById: u.id, recordedByName: u.name, recordedByRole: u.roleTitle
+            };
+            DB.workerAttendance.unshift(rec);
+          } else {
+            rec.checkOut = time;
+            rec.outDistM = distM;
+            rec.recordedByName = u.name;
+          }
+          saveDB(); renderMain(false);
+          toast(`تم تسجيل انصراف ${w.name} (${time}) • داخل الموقع (${distM}م)`);
+          return;
+        }
+
+        // Attendance status: 'حاضر' (1), 'نصف يوم' (0.5), 'غائب' (0)
+        const incMap = { 'حاضر': 1, 'نصف يوم': 0.5, 'غائب': 0 };
+        const newInc = incMap[actionType] ?? 0;
+        const prevInc = rec ? (incMap[rec.status] ?? 0) : 0;
+        const delta = Number((newInc - prevInc).toFixed(1));
+
+        if (!w.history) w.history = [];
+        w.history.push({ type: 'attendance', prevStatus: w.todayStatus, prevDays: w.daysWorked });
+        w.daysWorked = Math.max(0, Number((Number(w.daysWorked || 0) + delta).toFixed(1)));
+        w.todayStatus = actionType;
+
+        if (!rec) {
+          rec = {
+            id: 'wa_' + Date.now(), workerId: w.id, workerName: w.name,
+            clientId: w.clientId || u.clientId || '', siteName: siteCfg.label,
+            date: today, status: actionType,
+            checkIn: actionType === 'غائب' ? '-' : time,
+            checkOut: '-',
+            distM, lat: Number(fix.lat.toFixed(5)), lng: Number(fix.lng.toFixed(5)),
+            recordedById: u.id, recordedByName: u.name, recordedByRole: u.roleTitle
+          };
+          DB.workerAttendance.unshift(rec);
+        } else {
+          rec.status = actionType;
+          if (actionType !== 'غائب' && (!rec.checkIn || rec.checkIn === '-')) rec.checkIn = time;
+          if (actionType === 'غائب') { rec.checkIn = '-'; rec.checkOut = '-'; }
+          rec.distM = distM;
+          rec.siteName = siteCfg.label;
+          rec.recordedById = u.id;
+          rec.recordedByName = u.name;
+        }
+
+        saveDB(); renderMain(false);
+        toast(`تم تسجيل ${actionType} لـ ${w.name} (${time}) • داخل الموقع (${distM}م)`);
+      };
+
+      if (isForemanFixFresh()) {
+        executeWithFix(state.foremanGpsFix);
+      } else {
+        captureForemanLiveGPS(executeWithFix);
+      }
+    }
+
+    function renderForemanPortalTab(tabId, animate = true) {
+      const u = state.currentUser;
+      const crew = getScopedWorkers(u);
+      const today = todayStr();
+
+      if (tabId === 'f_crew') {
+        const defaultCliId = u.clientId || crew[0]?.clientId || '';
+        const siteCfg = resolveSiteGPSConfig(defaultCliId, u.id);
+        const fixFresh = isForemanFixFresh();
+        let gpsStatusPill = '<span class="pill p-gold">بانتظار التحقق GPS</span>';
+        let liveDistText = 'اضغط «تحقق من موقعي» أو أي زر حضور للتحقق التلقائي بالـ GPS';
+        if (!siteCfg.configured) {
+          gpsStatusPill = '<span class="pill p-red">الموقع غير محدد</span>';
+          liveDistText = 'اطلب من المهندس أو الأدمن تحديد إحداثيات GPS للمشروع أولاً.';
+        } else if (fixFresh) {
+          const d = calcDistanceMeters(state.foremanGpsFix.lat, state.foremanGpsFix.lng, siteCfg.lat, siteCfg.lng);
+          const inside = d <= siteCfg.radius;
+          gpsStatusPill = inside
+            ? `<span class="pill p-green">داخل الموقع (${d}م)</span>`
+            : `<span class="pill p-red">خارج الموقع (${d}م)</span>`;
+          liveDistText = inside
+            ? `موقعك موثّق داخل نطاق "${siteCfg.label}" (المسموح ${siteCfg.radius}م) — يمكنك تسجيل الطاقم الآن.`
+            : `أنت خارج النطاق المسموح (${siteCfg.radius}م) — اقترب من موقع العمل ثم حدّث الـ GPS.`;
+        }
+
+        const presentCnt = crew.filter(w => {
+          const a = getTodayWorkerAttendance(w.id);
+          return a && (a.status === 'حاضر' || a.status === 'نصف يوم');
+        }).length;
+        const absentCnt = crew.filter(w => {
+          const a = getTodayWorkerAttendance(w.id);
+          return a && a.status === 'غائب';
+        }).length;
+
+        return `
+          <div class="${animate ? 'view-in' : ''} stack">
+            <!-- Site Geofence Verification Card -->
+            <div class="gl stack" style="padding:12px;gap:8px;border-color:rgba(100,210,255,0.34);">
+              <div class="between" style="flex-wrap:wrap;gap:5px;">
+                <div>
+                  <strong style="font-size:13.5px;">التحقق من نطاق الموقع (GPS)</strong>
+                  <div style="font-size:10.3px;color:var(--muted);">الموقع: <strong style="color:var(--text);">${esc(siteCfg.label)}</strong> • النطاق: ${siteCfg.radius}م</div>
+                </div>
+                ${gpsStatusPill}
+              </div>
+
+              <div style="font-size:10.6px;color:var(--text-2);background:var(--calm-bg);padding:7px 9px;border-radius:8px;">
+                ${esc(liveDistText)}
+              </div>
+
+              <div class="row" style="gap:5px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-xs" style="flex:1;height:32px;" onclick="captureForemanLiveGPS()">${I.gps}<span>${fixFresh ? 'تحديث موقعي GPS' : 'تحقق من موقعي GPS'}</span></button>
+                <button type="button" class="btn btn-green btn-xs" style="height:32px;" onclick="doStaffGPS('in')">حضوري</button>
+                <button type="button" class="btn btn-cyan btn-xs" style="height:32px;" onclick="doStaffGPS('out')">انصرافي</button>
+              </div>
+            </div>
+
+            <!-- Crew Summary Strip -->
+            <div class="g-4" style="grid-template-columns:repeat(3,1fr);">
+              <div class="gl kpi-tile"><span class="kpi-lbl">إجمالي طاقمي</span><span class="kpi-num tabular" style="font-size:16px;color:var(--cyan);">${crew.length}</span></div>
+              <div class="gl kpi-tile"><span class="kpi-lbl">حاضر اليوم</span><span class="kpi-num tabular" style="font-size:16px;color:var(--green);">${presentCnt}</span></div>
+              <div class="gl kpi-tile"><span class="kpi-lbl">غائب اليوم</span><span class="kpi-num tabular" style="font-size:16px;color:var(--red);">${absentCnt}</span></div>
+            </div>
+
+            <div class="between">
+              <strong style="font-size:13.2px;">طاقم العمال التابع لك (${crew.length})</strong>
+              <span style="font-size:9.8px;color:var(--muted);">الحضور والانصراف مقفول بنطاق الموقع</span>
+            </div>
+
+            <div class="stack">
+              ${crew.map(w => {
+                const att = getTodayWorkerAttendance(w.id);
+                const wSite = resolveSiteGPSConfig(w.clientId || u.clientId || '', u.id);
+                const hasUndo = w.history && w.history.length > 0;
+                return `
+                  <div class="gl stack" style="padding:10px 11px;gap:7px;">
+                    <div class="between">
+                      <div>
+                        <strong style="font-size:12.8px;">${esc(w.name)}</strong>
+                        <div style="font-size:10.2px;color:var(--muted);">${esc(w.trade)} • موقع: ${esc(wSite.label)} • ${w.daysWorked} يوم</div>
+                      </div>
+                      <div class="row" style="gap:4px;">
+                        ${att ? `<span class="pill ${att.status === 'حاضر' ? 'p-green' : att.status === 'نصف يوم' ? 'p-gold' : 'p-red'}">${esc(att.status)}</span>` : '<span class="pill p-gray">لم يُسجّل</span>'}
+                        ${hasUndo ? `<button type="button" class="btn btn-calm btn-xs" onclick="undoWorkerAction('${w.id}')" title="تراجع">${I.undo}</button>` : ''}
+                      </div>
+                    </div>
+
+                    ${att ? `
+                      <div style="font-size:10px;color:var(--cyan);background:var(--calm-bg);padding:5px 8px;border-radius:7px;" class="between">
+                        <span>حضور: <strong class="tabular">${esc(att.checkIn)}</strong> • انصراف: <strong class="tabular">${esc(att.checkOut || '-')}</strong></span>
+                        <span class="tabular">GPS: ${att.distM}م</span>
+                      </div>
+                    ` : ''}
+
+                    <div class="row" style="gap:4px;">
+                      <button type="button" class="btn btn-xs btn-calm ${att?.status === 'حاضر' ? 'active' : ''}" style="flex:1;" onclick="foremanMarkWorkerGPS('${w.id}','حاضر')">
+                        <span class="dot-status" style="background:${att?.status === 'حاضر' ? '#30d158' : 'var(--muted)'};"></span><span>حضور</span>
+                      </button>
+                      <button type="button" class="btn btn-xs btn-calm ${att?.status === 'نصف يوم' ? 'active' : ''}" style="flex:1;" onclick="foremanMarkWorkerGPS('${w.id}','نصف يوم')">
+                        <span class="dot-status" style="background:${att?.status === 'نصف يوم' ? '#ffd60a' : 'var(--muted)'};"></span><span>نصف</span>
+                      </button>
+                      <button type="button" class="btn btn-xs btn-calm ${att?.status === 'غائب' ? 'active' : ''}" style="flex:1;" onclick="foremanMarkWorkerGPS('${w.id}','غائب')">
+                        <span class="dot-status" style="background:${att?.status === 'غائب' ? '#ff453a' : 'var(--muted)'};"></span><span>غائب</span>
+                      </button>
+                      <button type="button" class="btn btn-xs btn-cyan" style="flex:1;" onclick="foremanMarkWorkerGPS('${w.id}','out')">انصراف</button>
+                    </div>
+                  </div>
+                `;
+              }).join('') || `<div class="gl" style="padding:22px;text-align:center;color:var(--muted);">لم يتم تعيين عمال تحت إشرافك بعد — اطلب من المشرف أو المهندس تعيين طاقمك من قسم العمال.</div>`}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tabId === 'f_logs') {
+        const crewIds = new Set(crew.map(w => w.id));
+        const logs = (DB.workerAttendance || []).filter(a => a.recordedById === u.id || crewIds.has(a.workerId));
+        return `
+          <div class="${animate ? 'view-in' : ''} stack">
+            <div class="between">
+              <strong style="font-size:14px;">سجل الحضور والانصراف GPS (${logs.length})</strong>
+              <span class="pill p-cyan">موثّق بالموقع</span>
+            </div>
+            <div class="stack">
+              ${logs.map(a => `
+                <div class="gl stack" style="padding:9px 11px;gap:4px;">
+                  <div class="between">
+                    <strong style="font-size:12.4px;">${esc(a.workerName)}</strong>
+                    <span class="pill ${a.status === 'حاضر' ? 'p-green' : a.status === 'نصف يوم' ? 'p-gold' : 'p-red'}">${esc(a.status)}</span>
+                  </div>
+                  <div style="font-size:10.3px;color:var(--muted);">
+                    <span class="tabular">${esc(a.date)}</span> • حضور: <strong class="tabular" style="color:var(--text);">${esc(a.checkIn)}</strong> • انصراف: <strong class="tabular" style="color:var(--text);">${esc(a.checkOut || '-')}</strong>
+                  </div>
+                  <div style="font-size:9.8px;color:var(--cyan);">الموقع: ${esc(a.siteName)} • المسافة: <strong class="tabular">${a.distM}م</strong>${a.outDistM !== undefined ? ` / انصراف ${a.outDistM}م` : ''}</div>
+                </div>
+              `).join('') || `<div class="gl" style="padding:20px;text-align:center;color:var(--muted);">لا توجد سجلات حضور مسجلة بعد.</div>`}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tabId === 'f_reqs') {
+        return `<div class="${animate ? 'view-in' : ''}">${renderRequestsSubTabHTML()}</div>`;
+      }
+
+      // f_profile
+      const myAtt = DB.staffAttendance.filter(a => a.userId === u.id);
+      return `
+        <div class="${animate ? 'view-in' : ''} stack">
+          <div class="gl stack" style="padding:13px;">
+            <strong style="font-size:13.5px;">${esc(u.name)}</strong>
+            <div style="font-size:10.8px;color:var(--muted);">${esc(u.roleTitle)} • المنطقة: ${esc(u.zone || 'عام')} • طاقمي: ${crew.length} عمال</div>
+            <form class="stack" onsubmit="changeMyPassword(event)">
+              <div><label class="label">تغيير كلمة المرور</label><input id="my-new-pass" type="password" class="input" placeholder="أدخل كلمة المرور الجديدة" required /></div>
+              <button type="submit" class="btn btn-primary btn-block">تحديث كلمة المرور</button>
+            </form>
+          </div>
+          <div class="gl stack" style="padding:11px 12px;">
+            <strong style="font-size:12.5px;">سجل حضوري الشخصي (${myAtt.length})</strong>
+            ${myAtt.map(a => `
+              <div class="gl between" style="padding:8px 10px;box-shadow:none;background:var(--calm-bg);">
+                <div>
+                  <strong class="tabular" style="font-size:11.5px;">${esc(a.date)}</strong>
+                  <div style="font-size:10px;color:var(--muted);">حضور: ${esc(a.checkIn)} • انصراف: ${esc(a.checkOut)}</div>
+                </div>
+                <span class="pill ${a.onTime ? 'p-green' : 'p-red'}">${a.onTime ? 'منضبط' : 'تأخير'} (${a.distM}م)</span>
+              </div>
+            `).join('') || `<div style="text-align:center;color:var(--muted);padding:12px;font-size:11px;">لا توجد سجلات حضور شخصية بعد.</div>`}
           </div>
         </div>
       `;
@@ -6446,6 +7329,18 @@
               ${state.accSysCtrlOpen ? `
                 <div class="acc-body">
                   <div class="stack" style="margin-top:8px;gap:10px;">
+                    ${(() => {
+                      const agSt = getAdminGuardStatusText();
+                      return `
+                        <div class="gl between" style="padding:8px 10px;gap:6px;box-shadow:none;background:var(--calm-bg);flex-wrap:wrap;">
+                          <div>
+                            <strong style="font-size:11.2px;color:var(--gold);display:block;">حالة تحذير حساب الأدمن اليوم</strong>
+                            <span class="pill ${agSt.cls}" style="margin-top:3px;">${agSt.text}</span>
+                          </div>
+                          ${agSt.canReset ? `<button type="button" class="btn btn-cyan btn-xs" onclick="resetAdminGuardState()">إعادة التفعيل الآن</button>` : ''}
+                        </div>
+                      `;
+                    })()}
                     <div class="gl stack" style="padding:9px 10px;gap:6px;box-shadow:none;background:var(--calm-bg);">
                       <strong style="font-size:11.2px;color:var(--cyan);">أنماط عرض الإحصائيات السريعة (بضغطة واحدة)</strong>
                       <div class="g-2" style="gap:5px;">
@@ -6528,7 +7423,15 @@
       toast(DB.settings.uiFlags[flagKey] ? 'تم إظهار العنصر في السيستم' : 'تم إخفاء العنصر من السيستم');
     }
 
-    function openEditGlobalStageModal(idx = null) {
+    function openEditGlobalStageModal(idx = null, bypassGuard = false) {
+      if (!isMainAdmin()) return;
+      if (!bypassGuard) {
+        guardAdminAction({
+          label: idx !== null ? 'تعديل مرحلة في القالب العام للشركة' : 'إضافة ليفيل جديد في القالب العام للشركة',
+          onContinue: () => openEditGlobalStageModal(idx, true)
+        });
+        return;
+      }
       if (!isMainAdmin()) return;
       const list = getStageTemplates();
       const st = idx !== null ? list[idx] : null;
@@ -6596,11 +7499,18 @@
       saveDB(); renderMain(false); toast('تمت استعادة الـ 12 مرحلة الافتراضية');
     }
 
-    function addSystemTrade() {
+    function addSystemTrade(bypassGuard = false) {
       if (!isMainAdmin()) return;
       const inp = document.getElementById('sys-new-trade');
       const val = inp?.value.trim();
       if (!val) return;
+      if (!bypassGuard) {
+        guardAdminAction({
+          label: `إضافة تخصص عام (${val}) لكل الحسابات`,
+          onContinue: () => addSystemTrade(true)
+        });
+        return;
+      }
       if (!Array.isArray(DB.trades)) DB.trades = [...TRADES_LIST];
       if (!DB.trades.includes(val)) DB.trades.push(val);
       saveDB(); renderMain(false); toast(`تمت إضافة تخصص "${val}"`);
@@ -6612,11 +7522,18 @@
       saveDB(); renderMain(false); toast('تم حذف التخصص');
     }
 
-    function addSystemZone() {
+    function addSystemZone(bypassGuard = false) {
       if (!isMainAdmin()) return;
       const inp = document.getElementById('sys-new-zone');
       const val = inp?.value.trim();
       if (!val) return;
+      if (!bypassGuard) {
+        guardAdminAction({
+          label: `إضافة منطقة عامة (${val}) لكل الحسابات`,
+          onContinue: () => addSystemZone(true)
+        });
+        return;
+      }
       if (!Array.isArray(DB.zones)) DB.zones = [...AREAS_LIST];
       if (!DB.zones.includes(val)) DB.zones.push(val);
       saveDB(); renderMain(false); toast(`تمت إضافة منطقة "${val}"`);
@@ -6684,8 +7601,15 @@
       r.readAsDataURL(f);
     }
 
-    function saveCompanySettings(e) {
-      e.preventDefault();
+    function saveCompanySettings(e, bypassGuard = false) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!bypassGuard && isMainAdmin()) {
+        guardAdminAction({
+          label: 'تحديث هوية وبيانات الشركة لكل الحسابات',
+          onContinue: () => saveCompanySettings(null, true)
+        });
+        return;
+      }
       DB.settings.companyName = document.getElementById('st-cname').value.trim();
       DB.settings.phone = document.getElementById('st-phone').value.trim();
       DB.settings.address = document.getElementById('st-addr').value.trim();
@@ -6707,7 +7631,15 @@
       saveDB(); renderMain(false); toast('تم التقاط الموقع والعنوان بنجاح');
     }
 
-    function captureGPSCoords() {
+    function captureGPSCoords(bypassGuard = false) {
+      if (!bypassGuard && isMainAdmin() && state.gpsTargetId === 'all') {
+        guardAdminAction({
+          label: 'التقاط موقع GPS العام (لكل الحسابات)',
+          mode: 'gps',
+          onContinue: () => captureGPSCoords(true)
+        });
+        return;
+      }
       state.gpsStatus = 'scanning';
       state.gpsErrorMsg = '';
       renderMain(false);
@@ -6737,8 +7669,16 @@
       );
     }
 
-    function saveGPSSettings(e) {
-      e.preventDefault();
+    function saveGPSSettings(e, bypassGuard = false) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!bypassGuard && isMainAdmin() && state.gpsTargetId === 'all') {
+        guardAdminAction({
+          label: 'حفظ إعدادات الـ GPS العامة (لكل الحسابات)',
+          mode: 'gps',
+          onContinue: () => saveGPSSettings(null, true)
+        });
+        return;
+      }
       const cfg = DB.settings;
       const prev = state.gpsTargetId === 'all' ? cfg.gpsGlobal : (cfg.gpsOverrides[state.gpsTargetId] || cfg.gpsGlobal);
       const obj = {
@@ -7120,6 +8060,9 @@
       if (isWorkerAccount()) {
         if (!['w_gps', 'w_reqs', 'w_account'].includes(state.tab)) state.tab = 'w_gps';
         content = renderWorkerPortalTab(state.tab, animate);
+      } else if (isForemanAccount()) {
+        if (!['f_crew', 'f_logs', 'f_reqs', 'f_profile'].includes(state.tab)) state.tab = 'f_crew';
+        content = renderForemanPortalTab(state.tab, animate);
       } else if (state.tab === 'clients') content = renderClientsTab(animate);
       else if (state.tab === 'workers') content = renderWorkersTab(animate);
       else if (state.tab === 'suppliers') content = renderSuppliersTab(animate);
@@ -7141,11 +8084,26 @@
       }
     }
 
+    window.addEventListener('error', ev => {
+      const app = document.getElementById('app');
+      if (app && !app.innerHTML.trim()) {
+        app.innerHTML = `<div style="padding:28px 16px;text-align:center;color:#f8fafc;direction:rtl;">
+          <div style="font-size:15px;font-weight:900;margin-bottom:8px;color:#ff453a;">تعذر تشغيل الواجهة</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:14px;">${String(ev.message || 'خطأ غير متوقع')}</div>
+          <button type="button" onclick="try{localStorage.removeItem('asas_pro_v1_db');localStorage.removeItem('asas_pro_v1_sess');}catch(e){}location.reload();" style="padding:10px 18px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-family:inherit;font-weight:800;cursor:pointer;">إعادة تشغيل وتنظيف الذاكرة</button>
+        </div>`;
+      }
+    });
+
     function bootAsasApp() {
       try { mountOrUpdateApp(); }
       catch (err) {
         const app = document.getElementById('app');
-        if (app) app.innerHTML = `<div style="padding:24px;text-align:center;color:#f8fafc;">حدث خطأ أثناء تشغيل التطبيق: ${esc(err && err.message || err)}</div>`;
+        if (app) app.innerHTML = `<div style="padding:28px 16px;text-align:center;color:#f8fafc;direction:rtl;">
+          <div style="font-size:15px;font-weight:900;margin-bottom:8px;color:#ff453a;">حدث خطأ أثناء تشغيل التطبيق</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:14px;">${esc(err && err.message || err)}</div>
+          <button type="button" onclick="safeDel(DB_KEY);safeDel(SESS_KEY);location.reload();" style="padding:10px 18px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-family:inherit;font-weight:800;cursor:pointer;">إعادة تهيئة وتشغيل</button>
+        </div>`;
       }
     }
     if (document.readyState === 'loading') {
